@@ -18,7 +18,8 @@ export const GUIDES: Guide[] = [
     { title: "Changed your mind?", text: "Every change is written down first, so you can undo an update.", scene: "undo", at: [80, 30] },
   ] },
   { id: "version", name: "Get a new version", about: "Like SB7.2, from start to end", icon: (s) => I.arrowUp(s), go: { view: "discover" }, cta: "Open Discover", steps: [
-    { title: "Duplicate the new version", text: "Open the link you got with your purchase and duplicate it into your Notion. It shows how everything should look at the end.", scene: "copies", at: [76, 78] },
+    { title: "Make a backup", text: "Open your template in Notion, press ••• at the top right and choose Duplicate. Wait until the copy is finished.", scene: "copies", at: [76, 78] },
+    { title: "Duplicate the new version too", text: "Open the link you got with your purchase and duplicate it into your Notion. It shows how everything should look at the end.", scene: "copies", at: [76, 78] },
     { title: "Update your own copy", text: "Open the version in OLSSU and press Update. Don't move your data to the new copy.", scene: "update", at: [80, 76] },
     { title: "Let it work", text: "A Notion window opens and works by itself. Sign in there once, then leave it open. You can stop and continue later.", scene: "run" },
     { title: "Finish what's left", text: "Go through the list in Updates, or give it to your AI.", scene: "left", at: [84, 24] },

@@ -47,9 +47,11 @@ export function VersionUpdates({ discover, tpl = "all", q = "", empty = null }: 
 }
 
 function VersionSheet({ v, undo, onClose }: { v: VersionInfo; undo?: VersionRecord; onClose: () => void }) {
+  const { toast } = useApp()
   const [info, setInfo] = useState<VersionCheck | null | undefined>(undefined)
   const [p, setP] = useState<VersionProgress | null>(null)
   const [busy, setBusy] = useState(false)
+  const [safe, setSafe] = useState(false)
   const [error, setError] = useState("")
   const [result, setResult] = useState<VersionResult | null>(null)
   useEffect(() => ols.onVersion(setP), [])
@@ -64,6 +66,11 @@ function VersionSheet({ v, undo, onClose }: { v: VersionInfo; undo?: VersionReco
   }
   const [handing, setHanding] = useState(false)
   const byAi = async () => { setHanding(true); try { await call(ols.handOver(v.id, info!.home.id)); onClose() } catch (e) { setError((e as Error).message) } finally { setHanding(false) } }
+  const report = async () => {
+    const app = await call(ols.info()).catch(() => null)
+    const text = [`OLSSU ${app?.version ?? ""} on ${app?.platform ?? ""}, ${v.title}`, result ? `${result.done} of ${result.total ?? result.done} steps done` : "", error && `Stopped: ${error}`, ...(result?.failed ?? []).map((f) => `- ${f.what}: ${f.db} → ${f.column?.trim() ?? ""}: ${f.error.slice(0, 300)}`)].filter(Boolean).join("\n")
+    await navigator.clipboard.writeText(text); toast("Report copied", "ok")
+  }
   const c = info?.counts
   const rows: [string, number][] = c ? [["Databases", c.databases], ["Columns", c.columns], ["Formulas", c.formulas], ["Renames", c.renames], ["Types", c.retypes], ["Buttons", info!.toBuild]] : []
   const pct = p?.total ? Math.round(((p.done ?? 0) / p.total) * 100) : 0
@@ -73,9 +80,9 @@ function VersionSheet({ v, undo, onClose }: { v: VersionInfo; undo?: VersionReco
     <Sheet wide title={undo ? `Undo ${v.title}?` : v.title} sub={undo ? undo.home.name : info?.home.name} onClose={busy ? undefined : onClose}
       foot={busy ? <><span className="muted">You can stop and continue later.</span><Button onClick={() => { ols.stopVersion() }}>Stop</Button></>
         : result && !error ? <><span /><Button kind="primary" onClick={onClose}>Done</Button></>
-        : ready ? <><span className="muted">{undo ? "Your own pages and data stay." : "Every change is written down first, so you can undo it."}</span><span className="foot-two">{!undo && <Button onClick={byAi} busy={handing}>Let an AI do it all</Button>}<Button kind={undo ? "danger" : "primary"} icon={undo ? undefined : I.arrowUp(14)} onClick={go}>{undo ? "Undo update" : error ? "Continue" : "Update"}</Button></span></>
+        : ready ? <><span className="muted">{undo ? "Your own pages and data stay." : "Every change is written down first, so you can undo it."}</span><span className="foot-two">{!undo && <Button onClick={byAi} busy={handing}>Let an AI do it all</Button>}<Button kind={undo ? "danger" : "primary"} icon={undo ? undefined : I.arrowUp(14)} disabled={!undo && !safe} onClick={go}>{undo ? "Undo update" : error ? "Continue" : "Update"}</Button></span></>
         : undefined}>
-      {error && <p className="tpl-note err">{I.alert(15)}<span>{error}</span></p>}
+      {error && <p className="tpl-note err">{I.alert(15)}<span>{error} <button className="link" onClick={report}>Copy report</button></span></p>}
       {undo && !busy && !result && <p className="muted">New databases move to the trash, new columns are removed, and the old formulas come back. Anything you typed in the new columns goes too.</p>}
       {!undo && info === undefined && <div className="tpl-wait"><Spinner size={18} /><span>Comparing your copy with {v.title}. The first time takes about a minute.</span></div>}
       {!undo && info === null && !error && <p className="muted">No copy with Game Mode was found in this workspace.</p>}
@@ -89,6 +96,7 @@ function VersionSheet({ v, undo, onClose }: { v: VersionInfo; undo?: VersionReco
       {result && !error && (
         <>
           <div className={`tpl-wait ${result.failed.length ? "" : "ok"}`}>{result.failed.length ? I.alert(20) : I.check(20)}<span>{result.failed.length ? `${result.done} steps done. ${result.failed.length} couldn't be finished and were left as they were.` : undo ? "Everything is back as it was." : "The databases, formulas and buttons are in. Next, see what's left for the design."}</span></div>
+          {result.failed.length > 0 && <div className="rep"><span>Copy this report and send it to whoever gave you this app. It has no pages or data from your Notion.</span><Button size="sm" onClick={report}>Copy report</Button></div>}
           {result.failed.length > 0 && <div className="tpl-list ver-fail">{result.failed.slice(0, 60).map((f, i) => <div key={i}><b>{f.column?.trim()}</b><small>{f.db}</small><p>{f.error}</p></div>)}</div>}
         </>
       )}
@@ -104,6 +112,7 @@ function VersionSheet({ v, undo, onClose }: { v: VersionInfo; undo?: VersionReco
             <li><b>Finish the design.</b> The app lists what's left. Do it by comparing both copies, or let an AI do it.</li>
             <li><b>Delete the duplicate</b> when you're happy.</li>
           </ol>}
+          {info.steps > 0 && <label className={`safe ${safe ? "on" : ""}`}><input type="checkbox" checked={safe} onChange={(e) => setSafe(e.target.checked)} /><span><b>I have a backup of {info.home.name}.</b> In Notion, open the page, press ••• at the top right and choose Duplicate. Wait until the copy is finished.</span></label>}
           {info.notes.map((n) => <p key={n} className="tpl-note">{I.info(15)}<span>{n}</span></p>)}
           {info.buttons.length > 0 && <p className="tpl-note">{I.info(15)}<span>{info.buttons.length} more buttons go on the list for you or your AI: {info.buttons.slice(0, 5).map((b) => `${b.column} (${b.db})`).join(", ")}{info.buttons.length > 5 ? " and more" : ""}.</span></p>}
         </>

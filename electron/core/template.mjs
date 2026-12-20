@@ -3,7 +3,7 @@
 //   applyUpdate  saves the old formulas, writes the new ones, reads them back, and rolls back if anything differs.
 //   undoUpdate   puts the saved formulas back.
 import { createHash, randomUUID } from "node:crypto"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { api, pool } from "./notion.mjs"
 import { readCatalogFile } from "./catalog.mjs"
@@ -12,11 +12,11 @@ import { localise, rulesOf, rulesText, sameRules, viewsNamed } from "./views.mjs
 
 // TESTING LOCK. Template updates may only change the Notion pages listed in electron/update-lock.json, whatever the
 // interface asks for. It's checked against Notion right before every write. The file isn't shared, and without it
-// nothing can be changed. { "onlyThesePages": "all" } releases it.
-export const ONLY_THESE_PAGES = (() => {
-  try { const l = JSON.parse(readFileSync(new URL("../update-lock.json", import.meta.url), "utf8")).onlyThesePages; if (l === "all") return []; if (Array.isArray(l) && l.length) return l } catch { /* no file: locked */ }
-  return ["locked"]
-})()
+// nothing can be changed. { "onlyThesePages": "all" } releases it. A lock in the app's own data folder wins over the one
+// inside the app, so a Mac with copies that must never change stays safe with any build.
+const readLock = (f) => { const l = JSON.parse(readFileSync(f, "utf8")).onlyThesePages; return l === "all" ? [] : Array.isArray(l) && l.length ? l : ["locked"] }
+export let ONLY_THESE_PAGES = (() => { try { return readLock(new URL("../update-lock.json", import.meta.url)) } catch { return ["locked"] } })()
+export function loadLock(dir) { const f = join(dir, "update-lock.json"); if (existsSync(f)) try { ONLY_THESE_PAGES = readLock(f) } catch { ONLY_THESE_PAGES = ["locked"] } }
 
 export const bare = (id) => String(id ?? "").replace(/-/g, "").toLowerCase()
 export const plain = (rt) => (Array.isArray(rt) ? rt.map((t) => t.plain_text ?? "").join("") : "")

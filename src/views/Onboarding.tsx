@@ -18,7 +18,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   useEffect(() => ols.onLog((l) => setLog(l)), [])
   useEffect(() => { if (me) setStep("plan") }, [me])
 
-  const ready = !!req && req.node.ok && req.npm.ok && req.ntn.ok
+  // Updating a template only needs the Notion CLI. Node.js is for blocks.
+  const ready = !!req && req.ntn.ok
 
   const installCli = async () => {
     setBusy(true)
@@ -59,11 +60,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {step === "check" && (
           <div className="onb-body" key="check">
             <h1>Welcome to OLSSU</h1>
-            <p className="lead">Install and update Ols custom blocks in your own Notion workspace, in a couple of clicks.</p>
+            <p className="lead">Bring your own copy of the template to the newest version. Your pages and data stay where they are.</p>
             <div className="checks">
-              <Check label="Node.js" ok={req?.node.ok} detail={req ? req.node.version ? `${req.node.version}${req.node.ok ? "" : ` · needs ${req.node.need}`}` : "Not found" : null} help={req && !req.node.ok ? <Button kind="soft" size="sm" icon={I.open(13)} onClick={() => ols.open("https://nodejs.org/en/download")}>Get Node.js</Button> : null} />
-              <Check label="npm" ok={req?.npm.ok} detail={req ? req.npm.version ?? "Comes with Node.js" : null} />
-              <Check label="Notion CLI" ok={req?.ntn.ok} detail={req ? req.ntn.version ?? "Not installed yet" : null} help={req && !req.ntn.ok && req.node.ok ? <Button kind="soft" size="sm" busy={busy} icon={I.download(13)} onClick={installCli}>Install</Button> : null} />
+              <Check label="Notion CLI" ok={req?.ntn.ok} detail={req ? req.ntn.version ?? "Notion's own tool, not installed yet" : null} help={req && !req.ntn.ok ? <Button kind="soft" size="sm" busy={busy} icon={I.download(13)} onClick={installCli}>Install</Button> : null} />
+              <Check label="Node.js" soft ok={req?.node.ok} detail={req ? req.node.version ? `${req.node.version}${req.node.ok ? "" : ` · needs ${req.node.need}`}` : "Only needed for blocks" : null} help={req && !req.node.ok ? <Button kind="soft" size="sm" icon={I.open(13)} onClick={() => ols.open("https://nodejs.org/en/download")}>Get Node.js</Button> : null} />
             </div>
             {busy && log && <p className="log-line">{log}</p>}
             <div className="onb-actions">
@@ -103,26 +103,26 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <div><h1>{me.workspaceName}</h1><p className="muted">Signed in as {me.userName || "you"}{me.plan.role ? ` · ${me.plan.role}` : ""}</p></div>
             </div>
             {me.plan.ok ? (
-              <div className="note ok">{I.check(16)}<div><b>This workspace can run custom blocks.</b><p>Workers and custom blocks are switched on. You're ready to install.</p></div></div>
+              <div className="note ok">{I.check(16)}<div><b>This workspace can run custom blocks.</b><p>Workers and custom blocks are switched on. You're ready to start.</p></div></div>
             ) : (
-              <div className="note warn">{I.alert(16)}<div><b>You need a Notion Business plan</b><p>{me.plan.reason} You can still browse everything, but installing stays off until the workspace is on Business or Enterprise.</p></div></div>
+              <div className="note warn">{I.alert(16)}<div><b>You can update your template.</b><p>Only blocks stay off. {me.plan.reason}</p></div></div>
             )}
             <div className="onb-actions">
               <Button kind="ghost" icon={I.user(14)} onClick={other}>Use another workspace</Button>
-              <Button kind="primary" size="lg" onClick={onDone}>{me.plan.ok ? "Start" : "Browse anyway"} {I.right(15)}</Button>
+              <Button kind="primary" size="lg" onClick={onDone}>Start {I.right(15)}</Button>
             </div>
           </div>
         )}
       </div>
-      <p className="onb-foot">OLSSU installs blocks with your own Notion login. Nothing is sent anywhere else.</p>
+      <p className="onb-foot">OLSSU works with your own Notion login. Nothing is sent anywhere else.</p>
     </div>
   )
 }
 
-function Check({ label, ok, detail, help }: { label: string; ok?: boolean; detail: string | null; help?: React.ReactNode }) {
+function Check({ label, ok, detail, help, soft }: { label: string; ok?: boolean; soft?: boolean; detail: string | null; help?: React.ReactNode }) {
   return (
-    <div className={`check ${ok === undefined ? "" : ok ? "ok" : "bad"}`}>
-      <span className="check-ic">{ok === undefined ? <Spinner size={13} /> : ok ? I.check(12) : I.x(12)}</span>
+    <div className={`check ${ok === undefined ? "" : ok ? "ok" : soft ? "" : "bad"}`}>
+      <span className="check-ic">{ok === undefined ? <Spinner size={13} /> : ok ? I.check(12) : soft ? I.info(12) : I.x(12)}</span>
       <span className="check-t"><b>{label}</b><small>{detail ?? "Checking…"}</small></span>
       {help}
     </div>

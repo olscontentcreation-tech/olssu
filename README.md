@@ -25,7 +25,7 @@ npm install
 npm run app
 ```
 
-`npm run mac` makes a real Mac app in `release/`.
+`npm run mac` makes a real Mac app in `release/`. `node scripts/mac.mjs --share` makes `OLSSU.dmg` with the updates inside, for any copy of the template. A lock file in the app's data folder always wins, so a Mac with copies that must never change stays safe.
 
 `npm run web` shows only the interface in a browser, with sample data. Without a catalog it's mostly empty.
 

@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url"
 import * as N from "./core/ntn.mjs"
 import { api, resetApi } from "./core/notion.mjs"
 import { findCopies, planItem, scanForItems, scanWorkspace } from "./core/match.mjs"
-import { loadCatalog, readCatalogFile } from "./core/catalog.mjs"
-import { applyUpdate, findTargets, loadTemplateUpdates, undoUpdate } from "./core/template.mjs"
+import { setInside, loadCatalog, readCatalogFile } from "./core/catalog.mjs"
+import { loadLock, applyUpdate, findTargets, loadTemplateUpdates, undoUpdate } from "./core/template.mjs"
 import * as Up from "./core/upgrade.mjs"
 import { scanButtons, scanLinks } from "./core/links.mjs"
 import { bare, isLocked, pagesAbove } from "./core/template.mjs"
@@ -109,6 +109,7 @@ function registerIpc() {
 
   // Install or update: deploys every installed item plus these, with these items' new links.
   handle("install:run", async ({ plans, page }) => {
+    if (!(await N.requirements()).node.ok) throw new Error("Blocks need Node.js 22 or newer. Get it from nodejs.org, then try again.")
     if (!me) throw new Error("Sign in first.")
     const cat = await loadCatalog()
     const installed = workspace(me.workspaceId).installed
@@ -200,6 +201,8 @@ function registerIpc() {
 app.whenReady().then(() => {
   if (!app.isPackaged) app.dock?.setIcon(join(dirname(fileURLToPath(import.meta.url)), "icon", "icon.png"))
   initState(app.getPath("userData"))
+  loadLock(app.getPath("userData"))
+  setInside(join(here, "..", "catalog-inside"))
   useTheme()
   protocol.handle("olscat", async (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, ""))

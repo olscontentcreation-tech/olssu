@@ -99,11 +99,11 @@ export function App() {
           </nav>
           <div className="side-foot">
             {!me.plan.ok && (
-              <button className="plan-warn" onClick={() => go({ view: "settings" })}>{I.alert(14)}<span>Needs a Business plan to install</span></button>
+              <button className="plan-warn" onClick={() => go({ view: "settings" })}>{I.alert(14)}<span>Blocks need a Business plan</span></button>
             )}
             <button className={`ws ${current === "settings" ? "on" : ""}`} onClick={() => go({ view: "settings" })} title="Account and settings">
               <Avatar name={me.userName || me.workspaceName} src={me.avatar} />
-              <span className="ws-t"><b>{me.workspaceName}</b><small><i className={me.plan.ok ? "dot ok" : "dot warn"} />{me.plan.ok ? "Ready" : "Browse only"}</small></span>
+              <span className="ws-t"><b>{me.workspaceName}</b><small><i className={me.plan.ok ? "dot ok" : "dot warn"} />{me.plan.ok ? "Ready" : "Template updates only"}</small></span>
               {I.settings(15)}
             </button>
           </div>

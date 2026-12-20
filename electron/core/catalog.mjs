@@ -7,11 +7,16 @@ import { getState, dataDir } from "./state.mjs"
 
 export const EMPTY = { schema: 1, name: "OLSSU", updated: null, items: [] }
 
+// The share version carries its updates inside the app.
+let inside = null
+export const setInside = (dir) => { inside = existsSync(join(dir, "updates.json")) ? dir : null }
+
 function source() {
   const c = getState().settings.catalog
   if (c?.value) return c
   const pub = getState().settings.publisher
   if (pub.on && pub.catalogDir) return { type: "dir", value: pub.catalogDir }
+  if (inside) return { type: "dir", value: inside, inside: true }
   return null
 }
 
