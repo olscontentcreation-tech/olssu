@@ -1,0 +1,14 @@
+node_modules
+dist
+release
+.DS_Store
+.claude
+
+# Template content, blocks and test copies stay private
+/catalog
+/runs
+/prototypes
+/tests/*
+!/tests/links-offline.mjs
+!/tests/automations-offline.mjs
+/electron/update-lock.json

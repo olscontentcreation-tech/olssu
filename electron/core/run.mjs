@@ -1,0 +1,47 @@
+// Running command-line tools from a desktop app. Apps opened from the Dock get a bare PATH,
+// so we add the places Node, npm and the Notion CLI usually live.
+import { spawn } from "node:child_process"
+import { existsSync, readdirSync } from "node:fs"
+import { homedir } from "node:os"
+import { delimiter, join } from "node:path"
+
+function extraPaths() {
+  const h = homedir()
+  const out = [join(h, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", join(h, ".volta/bin"), join(h, ".npm-global/bin")]
+  const nvm = join(h, ".nvm/versions/node")
+  if (existsSync(nvm)) {
+    const vs = readdirSync(nvm).filter((v) => /^v\d+/.test(v)).sort((a, b) => Number(b.slice(1).split(".")[0]) - Number(a.slice(1).split(".")[0]))
+    for (const v of vs) out.unshift(join(nvm, v, "bin"))
+  }
+  return out
+}
+
+export function toolEnv(extra = {}) {
+  const parts = [...extraPaths(), ...(process.env.PATH ?? "").split(delimiter)]
+  return { ...process.env, PATH: [...new Set(parts.filter(Boolean))].join(delimiter), NO_COLOR: "1", FORCE_COLOR: "0", ...extra }
+}
+
+/** Runs a command; resolves with { code, out, err }. onLine gets each output line as it arrives. */
+export function run(cmd, args, { cwd, env, onLine, input, timeout = 15 * 60_000 } = {}) {
+  return new Promise((resolve) => {
+    let out = "", err = "", buf = ""
+    const child = spawn(cmd, args, { cwd, env: env ?? toolEnv(), stdio: [input != null ? "pipe" : "ignore", "pipe", "pipe"] })
+    const timer = setTimeout(() => child.kill("SIGTERM"), timeout)
+    const feed = (chunk, isErr) => {
+      const s = chunk.toString()
+      if (isErr) err += s; else out += s
+      if (!onLine) return
+      buf += s
+      const lines = buf.split(/\r?\n/)
+      buf = lines.pop() ?? ""
+      for (const l of lines) if (l.trim()) onLine(l.replace(/\x1b\[[0-9;]*m/g, ""))
+    }
+    child.stdout.on("data", (c) => feed(c, false))
+    child.stderr.on("data", (c) => feed(c, true))
+    if (input != null) { child.stdin.write(input); child.stdin.end() }
+    child.on("error", (e) => { clearTimeout(timer); resolve({ code: e.code === "ENOENT" ? 127 : 1, out, err: err || e.message, missing: e.code === "ENOENT" }) })
+    child.on("close", (code) => { clearTimeout(timer); if (buf.trim() && onLine) onLine(buf); resolve({ code: code ?? 1, out, err }) })
+  })
+}
+
+export const json = (s) => { try { return JSON.parse(s) } catch { return null } }
