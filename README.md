@@ -4,7 +4,19 @@
 
 ![OLSSU, the Discover screen](docs/screenshot.jpg)
 
-> **Early version.** It's still being tested and isn't ready for customers yet. Template updates are locked until you release them (see below). Not affiliated with Notion.
+<p align="center"><a href="https://github.com/olscontentcreation-tech/olssu/releases/download/v0.1.0/OLSSU.dmg"><b>Download for Mac</b></a> (Apple chip, 132 MB)</p>
+
+> **Test version.** Make a backup of your template before you update it: in Notion, open the page, press ••• and choose Duplicate. Not affiliated with Notion.
+
+## Install
+
+1. Open `OLSSU.dmg` and drag OLSSU into Applications.
+2. Open it. Your Mac says it can't check the app. Press Done.
+3. Open System Settings > Privacy & Security, scroll down and press **Open Anyway** next to OLSSU.
+
+You need a Mac with an Apple chip (M1 or newer), Notion set to English, and your own copy of SB7 with Game Mode. Without a copy of the template there's nothing to update.
+
+If something goes wrong, press **Copy report** in the app and send it to Ols. It has no pages or data from your Notion.
 
 ## What it does
 
@@ -14,7 +26,7 @@
 - **What's left.** What the app can't do becomes a clear list, for you or for your AI.
 - **Guide.** A short animated tour, and help behind the ? icon.
 
-## Run it
+## Run it from the code
 
 You need a Mac and Node.js 22 or newer.
 
@@ -31,16 +43,16 @@ npm run app
 
 ## The catalog
 
-This repository is only the app. Templates, updates and blocks come from a catalog: a folder or a web address you set in Settings. The Ols templates are paid products, so their content isn't in here and isn't covered by this license.
+This repository is only the app. Templates, updates and blocks come from a catalog: a folder or a web address you set in Settings. The download has the SB7 updates inside. They belong to the SB7 template, a paid product, so they aren't in this code and the license doesn't cover them.
 
 | File | What |
 | --- | --- |
 | `catalog.json` | The blocks, with `media/` and `packages/` |
 | `updates.json` | `updates` are small fixes, `versions` are whole new versions |
 
-## Template updates are locked
+## The lock
 
-The app only changes the Notion pages listed in `electron/update-lock.json`. Without that file it changes none. To test on a copy of your own:
+The download works on any copy of the template. Run from the code, the app only changes the Notion pages listed in `electron/update-lock.json`. Without that file it changes none. To test on a copy of your own:
 
 ```json
 { "onlyThesePages": ["the id of your test page"] }
