@@ -13,7 +13,8 @@
     "start": "electron .",
     "check": "tsc --noEmit -p tsconfig.json",
     "test": "node tests/links-offline.mjs && node tests/automations-offline.mjs",
-    "mac": "vite build && node scripts/mac.mjs"
+    "mac": "vite build && node scripts/mac.mjs",
+    "win": "vite build && node scripts/win.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

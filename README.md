@@ -4,7 +4,7 @@
 
 ![OLSSU, the Discover screen](docs/screenshot.jpg)
 
-<p align="center"><a href="https://github.com/olscontentcreation-tech/olssu/releases/download/v0.1.0/OLSSU.dmg"><b>Download for Mac</b></a> (Apple chip, 132 MB)</p>
+<p align="center"><a href="https://github.com/olscontentcreation-tech/olssu/releases/download/v0.1.0/OLSSU.dmg"><b>Download for Mac</b></a> (Apple chip, 132 MB) · <a href="https://github.com/olscontentcreation-tech/olssu/releases/download/v0.1.0/OLSSU-Windows.zip"><b>Download for Windows</b></a> (162 MB, untested)</p>
 
 > **Test version.** Make a backup of your template before you update it: in Notion, open the page, press ••• and choose Duplicate. Not affiliated with Notion.
 
@@ -17,6 +17,14 @@
 You need a Mac with an Apple chip (M1 or newer), Notion set to English, and your own copy of SB7 with Game Mode. Without a copy of the template there's nothing to update.
 
 If something goes wrong, press **Copy report** in the app and send it to Ols. It has no pages or data from your Notion.
+
+### Windows
+
+1. Unzip `OLSSU-Windows.zip` and open `OLSSU.exe`.
+2. Windows says "Windows protected your PC". Press **More info**, then **Run anyway**.
+3. For custom blocks, also install Node.js 22 or newer from nodejs.org.
+
+`npm run win` makes the Windows app from a Mac. `node scripts/win.mjs --share` makes `OLSSU-Windows.zip` with the updates inside.
 
 ## What it does
 

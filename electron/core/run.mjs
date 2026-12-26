@@ -5,8 +5,14 @@ import { existsSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { delimiter, join } from "node:path"
 
+const WIN = process.platform === "win32"
+
 function extraPaths() {
   const h = homedir()
+  if (WIN) {
+    const e = process.env, out = [e.APPDATA && join(e.APPDATA, "npm"), e.NVM_SYMLINK, e.ProgramFiles && join(e.ProgramFiles, "nodejs"), e.LOCALAPPDATA && join(e.LOCALAPPDATA, "Programs", "nodejs"), join(h, ".local", "bin")]
+    return out.filter(Boolean)
+  }
   const out = [join(h, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", join(h, ".volta/bin"), join(h, ".npm-global/bin")]
   const nvm = join(h, ".nvm/versions/node")
   if (existsSync(nvm)) {
@@ -17,15 +23,19 @@ function extraPaths() {
 }
 
 export function toolEnv(extra = {}) {
-  const parts = [...extraPaths(), ...(process.env.PATH ?? "").split(delimiter)]
-  return { ...process.env, PATH: [...new Set(parts.filter(Boolean))].join(delimiter), NO_COLOR: "1", FORCE_COLOR: "0", ...extra }
+  const parts = [...extraPaths(), ...(process.env.PATH ?? process.env.Path ?? "").split(delimiter)]
+  const base = { ...process.env }; if (WIN) delete base.Path
+  return { ...base, PATH: [...new Set(parts.filter(Boolean))].join(delimiter), NO_COLOR: "1", FORCE_COLOR: "0", ...extra }
 }
 
 /** Runs a command; resolves with { code, out, err }. onLine gets each output line as it arrives. */
 export function run(cmd, args, { cwd, env, onLine, input, timeout = 15 * 60_000 } = {}) {
   return new Promise((resolve) => {
     let out = "", err = "", buf = ""
-    const child = spawn(cmd, args, { cwd, env: env ?? toolEnv(), stdio: [input != null ? "pipe" : "ignore", "pipe", "pipe"] })
+    // On Windows npm, npx and ntn are .cmd files, which only start through the shell.
+    const viaShell = WIN && /^(npm|npx|ntn)$/.test(cmd)
+    if (viaShell) args = args.map((a) => /^[\w.:\/=@-]+$/.test(a) ? a : `"${String(a).replace(/"/g, '""')}"`)
+    const child = spawn(cmd, args, { shell: viaShell, windowsHide: true, cwd, env: env ?? toolEnv(), stdio: [input != null ? "pipe" : "ignore", "pipe", "pipe"] })
     const timer = setTimeout(() => child.kill("SIGTERM"), timeout)
     const feed = (chunk, isErr) => {
       const s = chunk.toString()

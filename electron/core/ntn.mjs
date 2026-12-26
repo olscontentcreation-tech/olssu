@@ -20,7 +20,8 @@ export async function requirements() {
 
 /** Installs the Notion CLI for this user only (no admin password), with Notion's own installer. */
 export async function installCli(onLine) {
-  const r = await run("bash", ["-c", 'curl -fsSL https://ntn.dev | NTN_INSTALL_DIR="$HOME/.local/bin" bash'], { onLine })
+  // Notion's installer script has no Windows version; there the CLI comes from npm.
+  const r = process.platform === "win32" ? await run("npm", ["install", "-g", "ntn"], { onLine }) : await run("bash", ["-c", 'curl -fsSL https://ntn.dev | NTN_INSTALL_DIR="$HOME/.local/bin" bash'], { onLine })
   if (r.code !== 0) throw new Error((r.err || r.out).trim().split("\n").pop() || "The Notion CLI didn't install.")
   return requirements()
 }

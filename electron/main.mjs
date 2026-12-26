@@ -2,7 +2,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, protocol, shell } from "electron"
 import { existsSync } from "node:fs"
 import { dirname, extname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import * as N from "./core/ntn.mjs"
 import { api, resetApi } from "./core/notion.mjs"
 import { findCopies, planItem, scanForItems, scanWorkspace } from "./core/match.mjs"
@@ -36,12 +36,20 @@ const MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 function createWindow() {
   win = new BrowserWindow({
     width: 1240, height: 820, minWidth: 940, minHeight: 640,
-    titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 18 },
+    // Mac: the traffic lights sit in the app. Windows: its own buttons on a bar in the app's colours.
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 18 } }
+      : { titleBarStyle: "hidden", titleBarOverlay: { color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#e8e2e6" : "#3a3236", height: 40 }, icon: join(here, "icon", "icon.png"), autoHideMenuBar: true }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#252324" : "#e6dfe3",
     show: false,
     webPreferences: { preload: join(here, "preload.cjs"), contextIsolation: true, sandbox: true },
   })
   win.once("ready-to-show", () => win.show())
+  // Windows: a 40px bar on top for the window buttons, so they never cover the panel.
+  if (process.platform !== "darwin") {
+    win.webContents.on("dom-ready", () => win.webContents.insertCSS(`.app { padding-top: 40px } .side { padding-top: 4px } .side-drag { display: none }
+      body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 40px; -webkit-app-region: drag; z-index: 9 } .main-drag { display: none }`))
+    nativeTheme.on("updated", () => { try { win?.setTitleBarOverlay({ symbolColor: nativeTheme.shouldUseDarkColors ? "#e8e2e6" : "#3a3236" }) } catch {} })
+  }
   // OLS_SNAPSHOT=/path.png: saves a picture of the window after it loads, then quits (for checks).
   if (process.env.OLS_SNAPSHOT) win.webContents.once("did-finish-load", () => setTimeout(async () => {
     const img = await win.webContents.capturePage()
@@ -207,7 +215,7 @@ app.whenReady().then(() => {
   protocol.handle("olscat", async (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, ""))
     // Local images picked in the studio show before they're copied into the catalog.
-    if (rel.startsWith("local/")) { const f = "/" + rel.slice(6); return existsSync(f) ? net.fetch("file://" + f) : new Response("", { status: 404 }) }
+    if (rel.startsWith("local/")) { const f = process.platform === "win32" ? rel.slice(6) : "/" + rel.slice(6); return existsSync(f) ? net.fetch(pathToFileURL(f).href) : new Response("", { status: 404 }) }
     try { return new Response(await readCatalogFile(rel), { headers: { "content-type": MIME[extname(rel).toLowerCase()] ?? "application/octet-stream", "cache-control": "no-cache" } }) }
     catch { return new Response("", { status: 404 }) }
   })
