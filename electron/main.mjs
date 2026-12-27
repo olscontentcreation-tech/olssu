@@ -117,7 +117,8 @@ function registerIpc() {
 
   // Install or update: deploys every installed item plus these, with these items' new links.
   handle("install:run", async ({ plans, page }) => {
-    if (!(await N.requirements()).node.ok) throw new Error("Blocks need Node.js 22 or newer. Get it from nodejs.org, then try again.")
+    const tools = await N.requirements()
+    if (!tools.node.ok || !tools.npm.ok) throw new Error(process.platform === "win32" ? "The bundled block tools could not start. Extract the entire ZIP into a new folder and reopen OLSSU.exe." : "Blocks need Node.js 22 or newer. Get it from nodejs.org, then try again.")
     if (!me) throw new Error("Sign in first.")
     const cat = await loadCatalog()
     const installed = workspace(me.workspaceId).installed

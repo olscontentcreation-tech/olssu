@@ -5,7 +5,9 @@
 import { packager } from "@electron/packager"
 import { execFileSync } from "node:child_process"
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { createHash } from "node:crypto"
+import { existsSync, renameSync } from "node:fs"
+import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), share = process.argv.includes("--share"), { version } = JSON.parse(readFileSync(join(root, "package.json")))
@@ -16,6 +18,25 @@ const [out] = await packager({
   win32metadata: { CompanyName: "OLSNotion", FileDescription: "OLSSU", ProductName: "OLSSU" },
   ignore: (p) => p !== "" && (!inside.test(p) || p === "/electron/update-lock.json"),
 })
+// Ship the official runtimes privately. Never run npm lifecycle scripts on the build host.
+const cache = join(root, "release", "tools-cache")
+mkdirSync(cache, { recursive: true })
+function archive(url, sha) {
+  const file = join(cache, basename(url))
+  if (!existsSync(file)) execFileSync("curl", ["-fsSL", "--retry", "2", url, "-o", file])
+  if (createHash("sha256").update(readFileSync(file)).digest("hex") !== sha) throw new Error("Checksum mismatch: " + file)
+  return file
+}
+const node = archive("https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip", "4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366")
+const cli = archive("https://registry.npmjs.org/ntn/-/ntn-0.23.38.tgz", "85a337d9640f9dcef20e21ada90f6651764238ccdb69619c9b1e893ce205bc4f")
+const tools = join(out, "resources", "tools")
+execFileSync("unzip", ["-q", node, "-d", join(out, "resources")])
+renameSync(join(out, "resources", "node-v22.24.0-win-x64"), tools)
+execFileSync("tar", ["-xzf", cli, "-C", tools, "--strip-components", "3", "package/dist/ntn-win32-x64/ntn.exe"])
+writeFileSync(join(tools, "LICENSE-ntn.md"), execFileSync("tar", ["-xzOf", cli, "package/LICENSE.md"]))
+for (const f of ["node.exe", "ntn.exe", "node_modules/npm/bin/npm-cli.js"]) {
+  if (!existsSync(join(tools, f))) throw new Error("Missing Windows tool: " + f)
+}
 if (share) {
   const res = join(out, "resources/app"), from = join(root, "catalog"), to = join(res, "catalog-inside"), cat = JSON.parse(readFileSync(join(from, "catalog.json")))
   cat.items = cat.items.filter((i) => i.template === "SB7")
@@ -28,7 +49,10 @@ if (share) {
 INSTALL
 1. Unzip this folder somewhere, for example Documents. Keep everything in it together.
 2. Open OLSSU.exe. Windows says "Windows protected your PC". Press More info, then Run anyway.
-3. For custom blocks you also need Node.js 22 or newer from nodejs.org. The app installs the Notion CLI for you.
+3. Node.js, npm and the Notion CLI are included. You do not need to install anything else.
+4. Choose Continue, sign in with Notion in your browser and select the workspace with your template.
+5. Return to OLSSU. For SB7 choose Updates. For custom blocks choose Discover.
+If setup fails, extract the whole ZIP to a new short path, such as C:\\OLSSU, and open OLSSU.exe there.
 
 You need Windows 10 or 11, and Notion set to English.
 
@@ -41,6 +65,6 @@ IF SOMETHING GOES WRONG
 Press Copy report in the app and send it to Ols. It has no pages or data from your Notion.
 `.replace(/\n/g, "\r\n"))
   const zip = join(root, "release", "OLSSU-Windows.zip")
-  rmSync(zip, { force: true }); execFileSync("ditto", ["-c", "-k", "--keepParent", out, zip]); console.log(zip)
+  rmSync(zip, { force: true }); execFileSync("zip", ["-q", "-X", "-r", zip, basename(out), "-x", "*/._*", "*/.DS_Store", "*/__MACOSX/*"], { cwd: dirname(out) }); console.log(zip)
 }
 console.log(out)

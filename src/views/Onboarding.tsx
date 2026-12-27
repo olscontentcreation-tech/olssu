@@ -19,6 +19,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   useEffect(() => { if (me) setStep("plan") }, [me])
 
   // Updating a template only needs the Notion CLI. Node.js is for blocks.
+  const windows = navigator.platform.startsWith("Win")
   const ready = !!req && req.ntn.ok
 
   const installCli = async () => {
@@ -45,7 +46,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   }
 
   const other = async () => { await call(ols.logout()); setMe(null); setStep("signin") }
-  const steps: [Step[], string][] = [[["check"], navigator.platform.startsWith("Win") ? "Windows" : "Your computer"], [["signin", "waiting"], "Notion"], [["plan"], "Workspace"]]
+  const steps: [Step[], string][] = [[["check"], windows ? "Windows" : "Your computer"], [["signin", "waiting"], "Notion"], [["plan"], "Workspace"]]
   const at = steps.findIndex(([s]) => s.includes(step))
 
   return (
@@ -61,10 +62,20 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <div className="onb-body" key="check">
             <h1>Welcome to OLSSU</h1>
             <p className="lead">Bring your own copy of the template to the newest version. Your pages and data stay where they are.</p>
+            {windows ? <>
+              <div className="checks">
+                <Check label="Notion sign-in" ok={req?.ntn.ok} detail={req ? req.ntn.ok ? "Notion CLI included and ready" : "The included Notion CLI could not start" : null} />
+                <Check label="Custom blocks" soft ok={req ? req.node.ok && req.npm.ok : undefined} detail={req ? req.node.ok && req.npm.ok ? "Node.js and npm included and ready" : "Block tools unavailable. You can still update SB7." : null} />
+              </div>
+              {req && (!ready || !req.node.ok || !req.npm.ok) ?
+                <p className="lead">Close OLSSU. Right-click the ZIP, choose Extract All (Extraire tout), then open OLSSU.exe in the new folder. Keep the resources folder beside it.</p> :
+                <p className="lead">Nothing else to install. Choose Continue, sign in through your browser, then select the workspace that contains your template. Return here when Notion confirms.</p>}
+            </> : (
             <div className="checks">
               <Check label="Notion CLI" ok={req?.ntn.ok} detail={req ? req.ntn.version ?? "Notion's own tool, not installed yet" : null} help={req && !req.ntn.ok ? <Button kind="soft" size="sm" busy={busy} icon={I.download(13)} onClick={installCli}>Install</Button> : null} />
               <Check label="Node.js" soft ok={req?.node.ok} detail={req ? req.node.version ? `${req.node.version}${req.node.ok ? "" : ` · needs ${req.node.need}`}` : "Only needed for blocks" : null} help={req && !req.node.ok ? <Button kind="soft" size="sm" icon={I.open(13)} onClick={() => ols.open("https://nodejs.org/en/download")}>Get Node.js</Button> : null} />
             </div>
+            )}
             {busy && log && <p className="log-line">{log}</p>}
             <div className="onb-actions">
               <Button kind="ghost" icon={I.updates(14)} onClick={() => { setReq(null); call(ols.checkRequirements()).then(setReq) }}>Check again</Button>

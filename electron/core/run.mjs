@@ -7,10 +7,12 @@ import { delimiter, join } from "node:path"
 
 const WIN = process.platform === "win32"
 
+const bundled = WIN && process.resourcesPath && !process.defaultApp ? join(process.resourcesPath, "tools") : null
+
 function extraPaths() {
   const h = homedir()
   if (WIN) {
-    const e = process.env, out = [e.APPDATA && join(e.APPDATA, "npm"), e.NVM_SYMLINK, e.ProgramFiles && join(e.ProgramFiles, "nodejs"), e.LOCALAPPDATA && join(e.LOCALAPPDATA, "Programs", "nodejs"), join(h, ".local", "bin")]
+    const e = process.env, out = [bundled, e.APPDATA && join(e.APPDATA, "npm"), e.NVM_SYMLINK, e.ProgramFiles && join(e.ProgramFiles, "nodejs"), e.LOCALAPPDATA && join(e.LOCALAPPDATA, "Programs", "nodejs"), join(h, ".local", "bin")]
     return out.filter(Boolean)
   }
   const out = [join(h, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", join(h, ".volta/bin"), join(h, ".npm-global/bin")]
@@ -41,7 +43,12 @@ export function run(cmd, args, { cwd, env, onLine, input, timeout = 15 * 60_000 
         env = { ...env, NOTION_HOME: home }
       }
     }
-    // On Windows npm, npx and ntn are .cmd files, which only start through the shell.
+    // Direct executable paths keep spaces and shell characters in arguments intact.
+    if (bundled && ["node", "npm", "npx", "ntn"].includes(cmd)) {
+      if (cmd === "npm" || cmd === "npx") args = [join(bundled, "node_modules", "npm", "bin", cmd + "-cli.js"), ...args]
+      cmd = join(bundled, cmd === "ntn" ? "ntn.exe" : "node.exe")
+    }
+    // Developer builds can still use system .cmd tools.
     const viaShell = WIN && /^(npm|npx|ntn)$/.test(cmd)
     if (viaShell) args = args.map((a) => /^[\w.:\/=@-]+$/.test(a) ? a : `"${String(a).replace(/"/g, '""')}"`)
     const child = spawn(cmd, args, { shell: viaShell, windowsHide: true, cwd, env: env ?? toolEnv(), stdio: [input != null ? "pipe" : "ignore", "pipe", "pipe"] })
