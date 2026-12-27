@@ -49,19 +49,52 @@ const state = async () => { await js(KIT.trim().replace(/;?\s*$/, "")); return j
 export async function visit(databaseId, { parent, onSignIn = () => {}, onReady = () => {} } = {}) {
   const id = databaseId.replace(/-/g, "")
   openNotion(parent)
-  if (at === id && (await state().catch(() => "")) === "ready") return
+  const view = win
+  const onTarget = () => {
+    const url = view.webContents.getURL()
+    return NOTION.test(url) && new URL(url).pathname.replace(/-/g, "").includes(id)
+  }
+  if (at === id && onTarget() && (await state().catch(() => "")) === "ready") return
+  at = null
   const url = `https://app.notion.com/p/${id}`
-  await win.loadURL(url).catch(() => {})
-  let asked = false
-  for (let i = 0; i < 1200; i++) {
-    const s = await state().catch((e) => { if (e.stop) throw e; return "loading" })
-    if (s === "ready") { if (asked && !win.webContents.getURL().replace(/-/g, "").includes(id)) { asked = false; await win.loadURL(url).catch(() => {}); continue } at = id; if (asked) onReady(); await wait(900); return }
-    if (s === "login" && !asked) { asked = true; onSignIn() }
-    // Ten minutes to sign in, forty seconds for a page to load.
-    if (!asked && i > 80) break
+  const load = async () => {
+    try { await Promise.race([view.loadURL(url), gone]) }
+    catch (e) {
+      if (e.stop) throw e
+      if (e.code !== "ERR_ABORTED") throw halt("Notion couldn't load the page (" + (String(e.code).match(/^ERR_[A-Z_]+$/)?.[0] || "network error") + "). Check your connection and press Continue.")
+    }
+  }
+  await load()
+  let asked = false, redirected = false, retried = false
+  let deadline = Date.now() + 60000
+  while (Date.now() < deadline) {
+    if (view !== win || view.isDestroyed()) throw halt("The Notion window closed. Press Continue to reopen it.")
+    const current = view.webContents.getURL()
+    const s = SIGN_IN.test(current) ? "login" : NOTION.test(current) ? await state().catch((e) => { if (e.stop) throw e; return "loading" }) : "loading"
+    if (s === "ready" && onTarget()) {
+      await wait(900)
+      if (view !== win || view.isDestroyed() || !onTarget()) continue
+      at = id
+      if (asked) onReady()
+      return
+    }
+    if (s === "login" && !asked) {
+      asked = true
+      deadline = Date.now() + 600000
+      onSignIn()
+    } else if (s === "ready" && !redirected) {
+      // Notion sometimes lands on the workspace home after sign-in.
+      redirected = true
+      await load()
+      deadline = Date.now() + 60000
+    } else if (s === "loading" && !asked && !retried && Date.now() >= deadline - 15000 && onTarget()) {
+      retried = true
+      await load()
+      deadline = Date.now() + 60000
+    }
     await wait(500)
   }
-  throw halt(asked ? "Nobody signed in to Notion, so the update is waiting." : "Notion didn't open this database. Check that you signed in with the account that has your template.")
+  throw halt(asked && !redirected ? "Finish signing in in the Notion window, then press Continue." : "The Notion page didn't finish opening. Check that the Notion window shows the workspace with your template and that Notion is in English, then press Continue.")
 }
 
 /** Goes to a database, without a reload when the window is already on Notion. */

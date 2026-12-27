@@ -81,7 +81,8 @@ export async function deploy({ ws, items, plans = [], page = null }, progress = 
 
   say("deploy", "run", `Uploading to ${ws.workspaceName}`)
   const first = !existsSync(join(dir, "workers.json"))
-  const d = await ntn(["workers", "deploy", "--yes", ...(first ? ["--name", WORKER_NAME] : [])], { cwd: dir, onLine: (l) => say("deploy", "run", l) })
+  // This is an app-generated worker directory, never a customer Git checkout.
+  const d = await ntn(["workers", "deploy", "--no-git", "--yes", ...(first ? ["--name", WORKER_NAME] : [])], { cwd: dir, onLine: (l) => say("deploy", "run", l) })
   if (d.code !== 0) throw new Error(`The deploy didn't go through: ${(d.err || d.out).trim().split("\n").filter(Boolean).pop()}`)
   say("deploy", "done")
 
