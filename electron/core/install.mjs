@@ -1,3 +1,4 @@
+import { extractBlock } from "./blockArchive.mjs"
 // Customer side: install, update and remove items in the signed-in workspace.
 // Each workspace gets one worker ("Ols Blocks") holding every installed item. Installing or
 // updating rebuilds that worker from the downloaded packages and deploys it, then saves each
@@ -40,8 +41,7 @@ async function unpack(file, dir, item) {
   const dest = join(dir, "blocks", item.key)
   rmSync(dest, { recursive: true, force: true })
   mkdirSync(dest, { recursive: true })
-  const r = await run("tar", ["-xzf", file, "-C", dest])
-  if (r.code !== 0) throw new Error(`Couldn't unpack ${item.name}: ${r.err}`)
+  await extractBlock(file, dest)
   const root = item.package.root || "dist"
   if (root !== "bundle" && existsSync(join(dest, root))) renameSync(join(dest, root), join(dest, "bundle"))
   if (!existsSync(join(dest, "bundle", "index.html"))) throw new Error(`${item.name}'s package has no index.html.`)

@@ -1,3 +1,4 @@
+import { packBlock } from "./blockArchive.mjs"
 // Publisher side: read your worker projects, build a block, and add it to the catalog
 // (package + images + notes + changelog). Pushing the catalog to GitHub comes later.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
@@ -78,8 +79,7 @@ export async function publishItem({ projectDir, key, catalogDir, listing }, onLi
   onLine("Packing…")
   const pkgRel = `packages/${key}/${version}.tgz`
   mkdirSync(join(catalogDir, "packages", key), { recursive: true })
-  const t = await run("tar", ["-czf", join(catalogDir, pkgRel), "-C", src, out])
-  if (t.code !== 0) throw new Error(`Couldn't pack the build: ${t.err}`)
+  await packBlock(join(catalogDir, pkgRel), src, out)
   const bytes = readFileSync(join(catalogDir, pkgRel))
 
   onLine("Copying images…")
