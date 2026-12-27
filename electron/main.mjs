@@ -116,7 +116,7 @@ function registerIpc() {
   })
 
   // Install or update: deploys every installed item plus these, with these items' new links.
-  handle("install:run", async ({ plans, page }) => {
+  handle("install:run", async ({ plans, page, localBuild }) => {
     const tools = await N.requirements()
     if (!tools.node.ok || !tools.npm.ok) throw new Error(process.platform === "win32" ? "The bundled block tools could not start. Extract the entire ZIP into a new folder and reopen OLSSU.exe." : "Blocks need Node.js 22 or newer. Get it from nodejs.org, then try again.")
     if (!me) throw new Error("Sign in first.")
@@ -124,16 +124,16 @@ function registerIpc() {
     const installed = workspace(me.workspaceId).installed
     const keys = new Set([...Object.keys(installed), ...plans.map((p) => p.key)])
     const items = [...keys].map((k) => (plans.some((p) => p.key === k) ? cat.items.find((i) => i.key === k) : installed[k]?.item ?? cat.items.find((i) => i.key === k))).filter(Boolean)
-    return deploy({ ws: me, items, plans, page }, (p) => send("install:progress", p))
+    return deploy({ ws: me, items, plans, page, localBuild }, (p) => send("install:progress", p))
   })
   // Update keeps each item's saved links, re-planned in the same copy in case the new version needs more.
-  handle("update:run", async (keys) => {
+  handle("update:run", async (keys, localBuild) => {
     if (!me) throw new Error("Sign in first.")
     const cat = await loadCatalog()
     const installed = workspace(me.workspaceId).installed
     const plans = keys.map((k) => ({ key: k, bindings: installed[k]?.bindings ?? [], copy: installed[k]?.copy ?? null }))
     const items = Object.keys(installed).map((k) => (keys.includes(k) ? cat.items.find((i) => i.key === k) : installed[k].item)).filter(Boolean)
-    return deploy({ ws: me, items, plans }, (p) => send("install:progress", p))
+    return deploy({ ws: me, items, plans, localBuild }, (p) => send("install:progress", p))
   })
   handle("remove:run", async (key) => {
     if (!me) throw new Error("Sign in first.")

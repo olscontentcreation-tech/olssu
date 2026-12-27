@@ -5,6 +5,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync, renameSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fetchPackage } from "./catalog.mjs"
+import { deployArgs, deployReport } from "./deployReport.mjs"
 import { api } from "./notion.mjs"
 import { ntn } from "./ntn.mjs"
 import { run, json } from "./run.mjs"
@@ -62,7 +63,7 @@ function definitionIds(capsJson) {
  * each item in `plans` ({ key, bindings, copy }) and optionally places it on a page.
  * progress({ step, status, detail }) drives the install screen.
  */
-export async function deploy({ ws, items, plans = [], page = null }, progress = () => {}) {
+export async function deploy({ ws, items, plans = [], page = null, localBuild = false }, progress = () => {}) {
   const dir = workerDir(ws.workspaceId)
   const record = workspace(ws.workspaceId, ws.workspaceName)
   const say = (step, status, detail = "") => progress({ step, status, detail })
@@ -82,8 +83,8 @@ export async function deploy({ ws, items, plans = [], page = null }, progress = 
   say("deploy", "run", `Uploading to ${ws.workspaceName}`)
   const first = !existsSync(join(dir, "workers.json"))
   // This is an app-generated worker directory, never a customer Git checkout.
-  const d = await ntn(["workers", "deploy", "--no-git", "--yes", ...(first ? ["--name", WORKER_NAME] : [])], { cwd: dir, onLine: (l) => say("deploy", "run", l) })
-  if (d.code !== 0) throw new Error(`The deploy didn't go through: ${(d.err || d.out).trim().split("\n").filter(Boolean).pop()}`)
+  const d = await ntn(deployArgs(first, WORKER_NAME, localBuild), { cwd: dir, onLine: (l) => say("deploy", "run", l) })
+  if (d.code !== 0) throw new Error(deployReport(d, localBuild))
   say("deploy", "done")
 
   say("link", "run")

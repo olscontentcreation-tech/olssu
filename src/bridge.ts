@@ -73,8 +73,8 @@ export type Bridge = {
   installed(): R<Installed>
   scan(keys: string[], full?: boolean): R<{ copies: Copy[]; complete: boolean; count: number }>
   plan(keys: string[], copyId: string | null): R<ItemPlan[]>
-  install(a: { plans: ItemPlan[]; page: string | null }): R<{ placed: { key: string; url: string | null }[]; installed: Installed }>
-  update(keys: string[]): R<{ installed: Installed }>
+  install(a: { localBuild?: boolean; plans: ItemPlan[]; page: string | null }): R<{ placed: { key: string; url: string | null }[]; installed: Installed }>
+  update(keys: string[], localBuild?: boolean): R<{ installed: Installed }>
   remove(key: string): R<Installed>
   makePage(key: string): R<string>
   left(homeId?: string): R<LeftList | null>

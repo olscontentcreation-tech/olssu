@@ -52,16 +52,18 @@ export function InstallFlow({ keys, onClose }: { keys: string[]; onClose: () => 
   useEffect(() => { if (!isUpdate) scan() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ready = isUpdate || (plans.length > 0 && plans.every((p) => p.ok))
-  const run = async () => {
+  const canBuildHere = error.startsWith("Deployment failed (Notion build")
+  const run = async (localBuild = false) => {
+    setError("")
     setStage("run"); setSteps({})
     try {
       if (isUpdate) {
-        const r = await call(ols.update(keys))
+        const r = await call(ols.update(keys, localBuild))
         setInstalled(r.installed)
         setResult({ url: null })
       } else {
         const page = place === "page" ? pageLink.trim() || null : null
-        const r = await call(ols.install({ plans, page }))
+        const r = await call(ols.install({ plans, page, localBuild }))
         setInstalled(r.installed)
         let url = r.placed[0]?.url ?? null
         if (place === "full") { setSteps((s) => ({ ...s, place: { status: "run", detail: "Making a full page" } })); url = await call(ols.makePage(keys[0])); setSteps((s) => ({ ...s, place: { status: "done" } })) }
@@ -81,7 +83,7 @@ export function InstallFlow({ keys, onClose }: { keys: string[]; onClose: () => 
         stage === "copy" ? <><span /><Button kind="primary" disabled={!copy} onClick={() => pick(copy)}>Continue {I.right(14)}</Button></>
         : stage === "review" ? <>
             {!isUpdate && copies.length > 1 ? <Button kind="ghost" onClick={() => setStage("copy")}>{I.back(14)} Another copy</Button> : <span />}
-            <Button kind="primary" size="lg" disabled={!ready || (place === "page" && !pageLink.trim())} icon={isUpdate ? I.arrowUp(15) : I.download(15)} onClick={run}>{isUpdate ? "Update" : "Install"}</Button>
+            <Button kind="primary" size="lg" disabled={!ready || (place === "page" && !pageLink.trim())} icon={isUpdate ? I.arrowUp(15) : I.download(15)} onClick={() => run()}>{isUpdate ? "Update" : "Install"}</Button>
           </>
         : stage === "done" ? <>
             <span />
@@ -194,7 +196,11 @@ export function InstallFlow({ keys, onClose }: { keys: string[]; onClose: () => 
         <div className="flow center" key="err">
           <div className="err-mark">{I.alert(22)}</div>
           <h4>That didn't work</h4>
-          <p className="muted pre selectable">{error}</p>
+          {canBuildHere && <>
+            <p className="muted">You can build the block on this computer and send it to Notion for deployment.</p>
+            <Button kind="primary" onClick={() => run(true)}>Build on this computer</Button>
+          </>}
+          <p className="muted pre selectable" style={{ overflowWrap: "anywhere", textAlign: "left", maxHeight: 190, overflowY: "auto", width: "100%" }}>{error}</p>
           <Button kind="ghost" size="sm" onClick={() => { navigator.clipboard.writeText(error); toast("Copied", "ok") }}>Copy the message</Button>
         </div>
       )}
