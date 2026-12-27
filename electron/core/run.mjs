@@ -1,7 +1,7 @@
 // Running command-line tools from a desktop app. Apps opened from the Dock get a bare PATH,
 // so we add the places Node, npm and the Notion CLI usually live.
 import { spawn } from "node:child_process"
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { delimiter, join } from "node:path"
 
@@ -32,6 +32,15 @@ export function toolEnv(extra = {}) {
 export function run(cmd, args, { cwd, env, onLine, input, timeout = 15 * 60_000 } = {}) {
   return new Promise((resolve) => {
     let out = "", err = "", buf = ""
+    if (WIN && cmd === "ntn") {
+      env ??= toolEnv()
+      // Keep login, polling and later commands on the same per-user CLI profile.
+      if (!env.NOTION_HOME && !env.XDG_CACHE_HOME) {
+        const home = join(env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "OLSSU", "notion")
+        mkdirSync(home, { recursive: true })
+        env = { ...env, NOTION_HOME: home }
+      }
+    }
     // On Windows npm, npx and ntn are .cmd files, which only start through the shell.
     const viaShell = WIN && /^(npm|npx|ntn)$/.test(cmd)
     if (viaShell) args = args.map((a) => /^[\w.:\/=@-]+$/.test(a) ? a : `"${String(a).replace(/"/g, '""')}"`)

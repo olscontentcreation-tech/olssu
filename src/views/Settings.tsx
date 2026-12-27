@@ -45,7 +45,7 @@ export function SettingsView() {
       <section className="panel">
         <h3>Catalog</h3>
         <p className="muted small">Where OLSSU finds blocks and their updates.</p>
-        <Seg small value={src.type} options={[["url", "Online link"], ["dir", "Folder on this Mac"]]} onChange={(t) => setSrc({ type: t, value: "" })} />
+        <Seg small value={src.type} options={[["url", "Online link"], ["dir", "Local folder"]]} onChange={(t) => setSrc({ type: t, value: "" })} />
         <div className="field-row">
           <input className="input" value={src.value} placeholder={src.type === "url" ? "https://raw.githubusercontent.com/…/main/" : "Choose a folder"} onChange={(e) => setSrc({ ...src, value: e.target.value })} readOnly={src.type === "dir"} />
           {src.type === "dir" && <Button kind="plain" icon={I.folder(14)} onClick={async () => { const d = await call(ols.pickFolder("Choose a catalog folder")); if (d) setSrc({ type: "dir", value: d }) }}>Choose</Button>}

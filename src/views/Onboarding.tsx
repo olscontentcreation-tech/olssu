@@ -45,7 +45,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   }
 
   const other = async () => { await call(ols.logout()); setMe(null); setStep("signin") }
-  const steps: [Step[], string][] = [[["check"], "Your Mac"], [["signin", "waiting"], "Notion"], [["plan"], "Workspace"]]
+  const steps: [Step[], string][] = [[["check"], navigator.platform.startsWith("Win") ? "Windows" : "Your computer"], [["signin", "waiting"], "Notion"], [["plan"], "Workspace"]]
   const at = steps.findIndex(([s]) => s.includes(step))
 
   return (
@@ -76,7 +76,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {step === "signin" && (
           <div className="onb-body" key="signin">
             <h1>Sign in with Notion</h1>
-            <p className="lead">Pick the workspace that has your SB7 or Finance Brain template. Your login stays in Notion's own CLI on this Mac. OLSSU never sees your password.</p>
+            <p className="lead">Pick the workspace that has your SB7 or Finance Brain template. Your login stays in Notion's own CLI on this computer. OLSSU never sees your password.</p>
             <div className="onb-actions">
               <Button kind="ghost" onClick={() => setStep("check")}>{I.back(14)} Back</Button>
               <Button kind="primary" size="lg" busy={busy} onClick={signIn}>Sign in with Notion</Button>
