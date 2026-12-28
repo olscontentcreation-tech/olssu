@@ -1,6 +1,6 @@
 // A Notion window inside the app, for the few things Notion's API can't do. The customer signs in there themselves,
 // on Notion's own page. The app never reads what they type or the sign-in itself; it only runs page/kit.js.
-import { BrowserWindow, screen, shell } from "electron"
+import { BrowserWindow, screen, session, shell } from "electron"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -8,12 +8,16 @@ import { fileURLToPath } from "node:url"
 const KIT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "page", "kit.js"), "utf8")
 const NOTION = /^https:\/\/([\w-]+\.)*(notion\.com|notion\.so)(\/|$)/
 const SIGN_IN = /^https:\/\/(accounts\.google\.com|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com|auth\.openai\.com)\//
-let win = null, at = null, gone = null
+let win = null, at = null, gone = null, english = Promise.resolve()
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const halt = (m) => Object.assign(new Error(m), { stop: true })
 
 export function openNotion(parent) {
   if (win && !win.isDestroyed()) { win.show(); return win }
+  // A language Notion guessed earlier from the computer's (not one the account chose) is forgotten, so it guesses English now.
+  const ses = session.fromPartition("persist:notion")
+  ses.setUserAgent(ses.getUserAgent(), "en-US,en")
+  english = ses.cookies.get({ name: "notion_locale" }).then((cs) => { for (const c of cs) if (/autodetect/.test(c.value) && !/^en/.test(c.value)) ses.cookies.remove(`https://${c.domain.replace(/^\./, "")}${c.path}`, c.name).catch(() => {}) }).catch(() => {})
   const [x, y] = parent?.getPosition() ?? [80, 80]
   // Small or scaled screens (common on Windows laptops) squeeze the window; Notion then hides the database
   // toolbar the automation needs. So the window takes what fits, and the page zooms out to stay 1180px wide.
@@ -70,6 +74,7 @@ export async function visit(databaseId, { parent, onSignIn = () => {}, onReady =
       if (e.code !== "ERR_ABORTED") throw halt("Notion couldn't load the page (" + (String(e.code).match(/^ERR_[A-Z_]+$/)?.[0] || "network error") + "). Check your connection and press Continue.")
     }
   }
+  await english
   await load()
   let asked = false, redirected = false, retried = false, noAccess = 0
   let deadline = Date.now() + 60000
@@ -77,6 +82,10 @@ export async function visit(databaseId, { parent, onSignIn = () => {}, onReady =
     if (view !== win || view.isDestroyed()) throw halt("The Notion window closed. Press Continue to reopen it.")
     const current = view.webContents.getURL()
     const s = SIGN_IN.test(current) ? "login" : NOTION.test(current) ? await state().catch((e) => { if (e.stop) throw e; return "loading" }) : "loading"
+    if (s === "ready") {
+      const lang = await js("document.documentElement.lang").catch(() => "")
+      if (lang && !/^en/i.test(lang)) throw halt(`Notion is showing in another language (${lang}). OLSSU needs Notion in English: in the Notion window open Settings, then Language & region, choose English (US), then press Continue. You can switch back after the update.`)
+    }
     if (s === "ready" && onTarget()) {
       await wait(900)
       if (view !== win || view.isDestroyed() || !onTarget()) continue

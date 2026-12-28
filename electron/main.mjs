@@ -29,6 +29,9 @@ let win = null
 let me = null          // { workspaceId, workspaceName, userName, avatar }
 let scan = null        // last workspace scan: { wsId, databases, chains, copies }
 
+// The Notion window must show Notion in English (the automation reads its English labels). Notion picks its
+// language from the browser's, which follows the computer's: a French Windows got French Notion.
+app.commandLine.appendSwitch("lang", "en-US")
 protocol.registerSchemesAsPrivileged([{ scheme: "olscat", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 
 const MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".mp4": "video/mp4" }
