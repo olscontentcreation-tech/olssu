@@ -1,6 +1,6 @@
 // A Notion window inside the app, for the few things Notion's API can't do. The customer signs in there themselves,
 // on Notion's own page. The app never reads what they type or the sign-in itself; it only runs page/kit.js.
-import { BrowserWindow, shell } from "electron"
+import { BrowserWindow, screen, shell } from "electron"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -15,12 +15,18 @@ const halt = (m) => Object.assign(new Error(m), { stop: true })
 export function openNotion(parent) {
   if (win && !win.isDestroyed()) { win.show(); return win }
   const [x, y] = parent?.getPosition() ?? [80, 80]
+  // Small or scaled screens (common on Windows laptops) squeeze the window; Notion then hides the database
+  // toolbar the automation needs. So the window takes what fits, and the page zooms out to stay 1180px wide.
+  const area = screen.getDisplayMatching(parent?.getBounds() ?? { x, y, width: 1, height: 1 }).workArea
+  const width = Math.min(1180, area.width - 20), height = Math.min(820, area.height - 20)
   win = new BrowserWindow({
-    width: 1120, height: 800, x: x + 60, y: y + 40, title: "Notion", backgroundColor: "#191919",
+    width, height, x: Math.max(area.x, Math.min(x + 60, area.x + area.width - width)), y: Math.max(area.y, Math.min(y + 40, area.y + area.height - height)), title: "Notion", backgroundColor: "#191919",
     webPreferences: { partition: "persist:notion", contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   })
   at = null
   win.webContents.setMaxListeners(30)
+  const fit = () => { if (win && !win.isDestroyed()) win.webContents.setZoomFactor(Math.min(1, Math.max(0.6, win.getContentBounds().width / 1180))) }
+  win.webContents.on("did-finish-load", fit); win.on("resize", fit)
   gone = new Promise((_, no) => win.on("closed", () => { win = null; at = null; no(halt("The Notion window was closed. Start again to continue where it stopped.")) }))
   gone.catch(() => {})
   win.webContents.on("will-navigate", (e, url) => { if (!NOTION.test(url) && !SIGN_IN.test(url)) { e.preventDefault(); shell.openExternal(url) } })
@@ -65,7 +71,7 @@ export async function visit(databaseId, { parent, onSignIn = () => {}, onReady =
     }
   }
   await load()
-  let asked = false, redirected = false, retried = false
+  let asked = false, redirected = false, retried = false, noAccess = 0
   let deadline = Date.now() + 60000
   while (Date.now() < deadline) {
     if (view !== win || view.isDestroyed()) throw halt("The Notion window closed. Press Continue to reopen it.")
@@ -78,6 +84,8 @@ export async function visit(databaseId, { parent, onSignIn = () => {}, onReady =
       if (asked) onReady()
       return
     }
+    noAccess = s === "noaccess" ? noAccess + 1 : 0
+    if (noAccess >= 6) throw halt("The Notion window can't open your template: it says the page isn't there or you have no access. Sign in there with the same account and workspace you picked in OLSSU (Notion's sidebar, top left, switches workspace), then press Continue.")
     if (s === "login" && !asked) {
       asked = true
       deadline = Date.now() + 600000
@@ -94,7 +102,10 @@ export async function visit(databaseId, { parent, onSignIn = () => {}, onReady =
     }
     await wait(500)
   }
-  throw halt(asked && !redirected ? "Finish signing in in the Notion window, then press Continue." : "The Notion page didn't finish opening. Check that the Notion window shows the workspace with your template and that Notion is in English, then press Continue.")
+  // What the window showed, for Copy report. No page names or content.
+  const seenAs = await js(`({ w: innerWidth, settings: document.querySelectorAll("[role=button][aria-label=Settings]").length, blocks: document.querySelectorAll(".notion-selectable").length, lang: document.documentElement.lang })`).catch(() => null)
+  const why = ` [window: ${seenAs ? `${seenAs.w}px, lang ${seenAs.lang || "?"}, settings ${seenAs.settings}, blocks ${seenAs.blocks}` : "no page"}, on target ${onTarget()}]`
+  throw halt((asked && !redirected ? "Finish signing in in the Notion window, then press Continue." : "The Notion page didn't finish opening. Check that the Notion window shows the workspace with your template and that Notion is in English, then press Continue.") + why)
 }
 
 /** Goes to a database, without a reload when the window is already on Notion. */

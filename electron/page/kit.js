@@ -511,6 +511,8 @@
     },
     state() {
       if (all("input[type=email]").length || /\/(login|signup)/.test(location.pathname)) return "login"
+      // Signed in, but this account or workspace can't open the page.
+      if (/^(Page not found|This page (doesn't|does not) exist|You (don't|do not) have access|Request access)/m.test(document.body?.innerText?.slice(0, 4000) ?? "") && !all("[role=button][aria-label=Settings]").length) return "noaccess"
       if (all("[role=button][aria-label=Settings]").length || all(".notion-page-content, .notion-page-block, .notion-selectable").length > 1) return "ready"
       return "loading"
     },

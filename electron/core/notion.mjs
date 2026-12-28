@@ -1,6 +1,6 @@
 // Notion API calls with the CLI's sign-in. The token stays in memory; on 401/403 we fall back
 // to `ntn api`, which signs requests itself.
-import { writeFileSync } from "node:fs"
+import { rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { json } from "./run.mjs"
@@ -29,8 +29,10 @@ export async function api(path, method = "GET", body, attempt = 0) {
     viaCli = true
   }
   const args = ["api", path, "-X", method, "--notion-version", NOTION_VERSION]
-  if (body) { const f = join(tmpdir(), `ols-${process.pid}-${Date.now()}.json`); writeFileSync(f, JSON.stringify(body)); args.push("--data", `@${f}`) }
-  const r = await ntn(args)
+  // The body can hold template content: it lives in a temp file only for this one call.
+  const f = body ? join(tmpdir(), `ols-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.json`) : null
+  if (f) { writeFileSync(f, JSON.stringify(body)); args.push("--data", `@${f}`) }
+  const r = await ntn(args).finally(() => { if (f) rmSync(f, { force: true }) })
   if (r.code !== 0) throw new Error((r.err || r.out).trim().split("\n").pop())
   return json(r.out)
 }

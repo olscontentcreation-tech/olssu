@@ -81,6 +81,12 @@ export async function deploy({ ws, items, plans = [], page = null, localBuild = 
   say("prepare", "done")
 
   say("deploy", "run", `Uploading to ${ws.workspaceName}`)
+  // A first try that failed half way can leave the worker in Notion without workers.json here.
+  // Reuse it, so a retry never makes a second "Ols Blocks".
+  if (!existsSync(join(dir, "workers.json"))) {
+    const found = (json((await ntn(["workers", "list", "--json"], { cwd: dir })).out) ?? []).filter?.((w) => w.name === WORKER_NAME && (!w.spaceId || w.spaceId === ws.workspaceId)) ?? []
+    if (found.length) writeFileSync(join(dir, "workers.json"), JSON.stringify({ version: "1", environment: "prod", workspaceId: ws.workspaceId, workerId: found[0].workerId }, null, 2))
+  }
   const first = !existsSync(join(dir, "workers.json"))
   // This is an app-generated worker directory, never a customer Git checkout.
   const d = await ntn(deployArgs(first, WORKER_NAME, localBuild), { cwd: dir, onLine: (l) => say("deploy", "run", l) })

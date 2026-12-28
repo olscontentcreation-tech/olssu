@@ -12,7 +12,7 @@
     "build": "vite build",
     "start": "electron .",
     "check": "tsc --noEmit -p tsconfig.json",
-    "test": "node tests/links-offline.mjs && node tests/automations-offline.mjs && node tests/block-archive-offline.mjs",
+    "test": "node tests/links-offline.mjs && node tests/automations-offline.mjs && node tests/block-archive-offline.mjs && node tests/windows-offline.mjs",
     "mac": "vite build && node scripts/mac.mjs",
     "win": "vite build && node scripts/win.mjs"
   },
