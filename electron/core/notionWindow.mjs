@@ -134,7 +134,7 @@ export async function pasteFormula(db, column, formula, { linked, ...opts }) {
   const paste = async () => {
     await reach(db, opts)
     if (!(await js(`__ols.at(${JSON.stringify(db.id.replace(/-/g, ""))}, ${JSON.stringify(db.title)})`))) throw new Error(`Notion isn't showing ${db.title}.`)
-    return js(`__ols.formula(${JSON.stringify(column)}, ${JSON.stringify(formula)})`)
+    return js(`${process.env.OLS_DEBUG ? "(window.__olsDebug=1)," : ""}__ols.formula(${JSON.stringify(column)}, ${JSON.stringify(formula)})`)
   }
   if (!win) seen = new Set()
   try { return await paste() }

@@ -60,6 +60,27 @@
     }
     return loose().length
   }
+  // A name Notion linked to the wrong database ("Token … does not match block's collection [a,b]") is found from the
+  // error's position, deleted, typed again and picked from Notion's list, the way you'd fix it by hand.
+  const repick = async () => {
+    const m = problem().match(/(?:does not match block|is not a valid property|Cannot find property).*\[(\d+),\s*(\d+)\]$/)
+    if (!m) return false
+    // Notion counts a linked name as one character: walk the editor the same way to find the chip at the end of [a,b].
+    const a = +m[1], b = +m[2], seq = []
+    const walk = (n) => { for (const c of n.childNodes) { if (c.nodeType === 3) for (const ch of c.data) seq.push(ch); else if (c.nodeType === 1 && c.getAttribute("contenteditable") === "false") seq.push(c); else if (c.nodeName === "BR") seq.push("\n"); else { walk(c); if (/^(DIV|P)$/.test(c.nodeName) && c.nextSibling) seq.push("\n") } } }
+    walk(box())
+    const chip = seq.slice(a, b + 3).find((x) => typeof x !== "string")
+    if (window.__olsDebug) window.__olsRepick = (window.__olsRepick || "") + " [" + seq.slice(a, b + 3).map((x) => typeof x === "string" ? x : "<" + x.textContent + ">").join("") + "]"
+    if (!chip) return false
+    const name = chip.textContent.trim()
+    const r = document.createRange(); box().focus(); r.selectNode(chip); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); await S(90)
+    document.execCommand("insertText", false, name.split(/\s/)[0])
+    const option = () => all("[role=menuitem],[role=option]", dialog()).find((e) => txt(e) === name.replace(/\s+/g, " "))
+    let o = null; for (let k = 0; k < 25 && !o; k++) { await S(100); o = option() }
+    if (!o) return false
+    press(o); await S(400)
+    return true
+  }
   const closeDialog = async () => {
     const d = dialog(); if (!d) return
     const box = d.getBoundingClientRect()
@@ -73,7 +94,7 @@
   const openList = async () => {
     if (search()) return
     for (let t = 0; t < 3 && !byText("Edit properties").length; t++) {
-      press((await wait(() => all("[role=button][aria-label=Settings]").length && all("[role=button][aria-label=Settings]"), "the database settings")).pop())
+      press((await wait(() => all("[role=button][aria-label=Settings]").length && all("[role=button][aria-label=Settings]"), "the database settings", 20000)).pop())
       for (let k = 0; k < 25 && !byText("Edit properties").length; k++) await S(100)
     }
     press(await wait(() => byText("Edit properties").pop(), '"Edit properties"', 2000))
@@ -141,6 +162,7 @@
     if (!got.ok) stop("A button formula came out different, so the button wasn't saved.")
     let bad = problem()
     for (let i = 0; i < 4 && bad; i++) { for (let k = 0; k < 6 && bad; k++) { await S(250); bad = problem() } if (bad && loose().length) { const left = await relink(); await S(400); bad = problem(); if (bad && left) { await paste(src); await S(400); bad = problem() } } }
+    for (let i = 0; i < 20 && bad && (await repick()); i++) { for (let k = 0; k < 8 && problem() === bad; k++) await S(250); bad = problem(); if (bad && loose().length) { await relink(); bad = problem() } }
     if (bad) stop(`Notion says: ${bad}`)
     press(all("[role=button]", dialog()).find((e) => /^(Save|Done)$/.test(txt(e)))); await wait(() => !dialog(), "the closed formula editor"); await S(500)
   }
@@ -174,7 +196,11 @@
       if (!/^(Define variables|Add page to|Edit) ?/.test(s.title)) { out.push({ unknown: s.title }); continue }
       for (const f of s.fields) {
         if (!f.value) { set.push([f.name, null]); continue }
-        const now = () => fieldsOf(steps()[i]).fields.find((x) => x.name === f.name), shown = txt(now().value.closest("[role=button]") && !now().value.closest("[role=button]").contains(steps()[i]) ? now().value.closest("[role=button]") : now().value)
+        const now = () => fieldsOf(steps()[i]).fields.find((x) => x.name === f.name)
+        // Notion redraws a step now and then: wait for the field to be back instead of failing on it.
+        for (let k = 0; k < 30 && !now()?.value; k++) await S(100)
+        if (!now()?.value) { set.push([f.name, null]); continue }
+        const shown = txt(now().value.closest("[role=button]") && !now().value.closest("[role=button]").contains(steps()[i]) ? now().value.closest("[role=button]") : now().value)
         press(await show(now().value)); await S(350); noConvert()
         for (let k = 0; k < 14 && !dialog(); k++) await S(90)
         if (!dialog()) { set.push([f.name, { choice: shown }]); await calm(); if (!editor()) stop("The editor closed while reading."); continue }
@@ -378,7 +404,10 @@
           for (const f of s.fields) {
             if (!f.value) { step.set.push([f.name, null, "empty"]); continue }
             const shown = txt(f.value)
-            await show(fieldsOf(steps()[i]).fields.find((x) => x.name === f.name).value); press(fieldsOf(steps()[i]).fields.find((x) => x.name === f.name).value); await S(400); noConvert()
+            const fv = () => fieldsOf(steps()[i]).fields.find((x) => x.name === f.name)?.value
+            for (let k = 0; k < 30 && !fv(); k++) await S(100)
+            if (!fv()) stop(`Couldn't read "${f.name}" in this button.`)
+            await show(fv()); press(fv()); await S(400); noConvert()
             for (let k = 0; k < 25 && !dialog(); k++) await S(100)
             if (!dialog()) { 
               step.set.push([f.name, null, "not a formula: " + shown, choices().map(txt).slice(0, 12)]); tap("Escape"); await S(700)
@@ -417,7 +446,7 @@
     // ---------------- automations: like buttons, with a name, an on/off switch and triggers ----------------
     async listAutomations(full) {
       if (editor()) stop("Something is already open in Notion.")
-      await goBack(); for (let t = 0; t < 3 && !byText("Edit properties").length; t++) { press((await wait(() => all("[role=button][aria-label=Settings]").length && all("[role=button][aria-label=Settings]"), "the database settings")).pop()); for (let k = 0; k < 25 && !byText("Edit properties").length; k++) await S(100) }
+      await goBack(); for (let t = 0; t < 3 && !byText("Edit properties").length; t++) { press((await wait(() => all("[role=button][aria-label=Settings]").length && all("[role=button][aria-label=Settings]"), "the database settings", 20000)).pop()); for (let k = 0; k < 25 && !byText("Edit properties").length; k++) await S(100) }
       const row = await wait(() => all(ROLES).filter((e) => /^Automations( \d+)?$/.test(txt(e))).pop(), '"Automations"'); const n = Number(txt(row).match(/\d+/)?.[0] ?? 0)
       // With none, pressing it would start a blank new one.
       if (!n) return []
@@ -521,8 +550,8 @@
     async go(id, title) {
       if (dialog()) await closeDialog()
       if (!location.pathname.replace(/-/g, "").includes(id)) { history.pushState({}, "", "/p/" + id); window.dispatchEvent(new PopStateEvent("popstate", { state: {} })) }
-      await wait(() => document.title.includes(title), `the ${title} database`, 12000)
-      await wait(() => all("[role=button][aria-label=Settings]").length, "the database settings", 12000)
+      await wait(() => document.title.includes(title), `the ${title} database`, 25000)
+      await wait(() => all("[role=button][aria-label=Settings]").length, "the database settings", 25000)
       await S(500)
     },
     at: (id, title) => location.pathname.replace(/-/g, "").includes(id) && document.title.includes(title),
@@ -556,7 +585,9 @@
         await S(500); bad = problem()
         if (bad && left) { await paste(formula); await S(400); bad = problem() }
       }
+      for (let i = 0; i < 40 && bad && (await repick()); i++) { for (let k = 0; k < 8 && problem() === bad; k++) await S(250); bad = problem(); if (bad && loose().length) { await relink(); bad = problem() } }
       if (!bad && !(await landed(formula)).ok) bad = "the formula changed while it was being checked."
+      if (bad && window.__olsDebug) { const m = bad.match(/\[(\d+),\s*(\d+)\]$/), t = box().innerText; bad += " ##" + JSON.stringify(m ? t.slice(+m[1] - 25, +m[2] + 25) : "") + " chips:" + box().querySelectorAll('[contenteditable="false"]').length + " len:" + t.length + " repick:" + (window.__olsRepick || "") }
       if (bad) { const d = byText("Discard all changes", dialog()).pop(); if (d) press(d); await S(300); await closeDialog(); stop(`Notion says: ${bad}`) }
       await S(200); await closeDialog()
       return { ms: Date.now() - t0 }
